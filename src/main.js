@@ -1,7 +1,13 @@
 import { MENUS, store } from './core/store.js';
-import { closeModal, refreshIcons, renderDashboardShell, showToast } from './core/ui.js';
-import { copyToClipboard } from './core/utils.js';
-import { renderPublicHomepage, syncCountdownDom } from './modules/public.js';
+import { closeModal, refreshIcons, renderDashboardShell, showToast, toggleSidebarGroup } from './core/ui.js';
+import { copyToClipboard, formatMakassarDateTime } from './core/utils.js';
+import {
+  filterStandingsRowsHtml,
+  renderPublicHomepage,
+  setPublicClassFilter,
+  setPublicStandingQuery,
+  syncCountdownDom,
+} from './modules/public.js';
 import {
   handleTournamentAction,
   handleTournamentSubmit,
@@ -24,13 +30,18 @@ import {
   renderRegisterAthlete,
   renderVerifyDocs,
 } from './modules/athletes.js';
+import { handleTmAction, handleTmSubmit, renderTmOverride } from './modules/tm_override.js';
 import {
   handleBracketAction,
   handleBracketSubmit,
-  renderBracket,
   renderResults,
   renderStandings,
 } from './modules/brackets.js';
+import {
+  handleDrawingAction,
+  handleDrawingChange,
+  renderBracketUnified,
+} from './modules/drawing_export.js';
 import {
   handleAdminAction,
   handleAdminSubmit,
@@ -62,8 +73,10 @@ const renderPageContent = (state) => {
     case 'verify-pay':
     case 'payment':
       return renderPayment(state);
+    case 'tm-override':
+      return renderTmOverride(state);
     case 'bracket':
-      return renderBracket(state);
+      return renderBracketUnified(state);
     case 'results':
       return renderResults(state);
     case 'standings':
@@ -128,6 +141,18 @@ const navigate = (page) => {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 };
 
+const syncClocks = () => {
+  const state = store.getState();
+  if (state.role === 'public') {
+    syncCountdownDom(state);
+    return;
+  }
+  const dashClock = document.getElementById('dashboard-clock-wita');
+  if (dashClock) {
+    dashClock.textContent = `${formatMakassarDateTime(new Date())} WITA`;
+  }
+};
+
 document.addEventListener('click', async (event) => {
   const modalRoot = document.getElementById('modal-root');
   if (event.target === modalRoot) {
@@ -150,6 +175,12 @@ document.addEventListener('click', async (event) => {
     });
     return;
   }
+  if (action === 'toggle-nav-group') {
+    toggleSidebarGroup(actionEl.dataset.groupId);
+    prevShellKey = '';
+    renderApp(store.getState());
+    return;
+  }
   if (action === 'switch-role') {
     switchRole(actionEl.dataset.role);
     return;
@@ -166,8 +197,9 @@ document.addEventListener('click', async (event) => {
     });
     return;
   }
-  if (action === 'scroll-standings') {
-    document.getElementById('klasemen-public')?.scrollIntoView({ behavior: 'smooth' });
+  if (action === 'filter-public-class') {
+    setPublicClassFilter(actionEl.dataset.filter);
+    renderApp(store.getState());
     return;
   }
   if (action === 'toast-info') {
@@ -186,6 +218,11 @@ document.addEventListener('click', async (event) => {
     return;
   }
 
+  if (handleTmAction(action, actionEl)) return;
+  if (handleDrawingAction(action, store.getState(), actionEl)) {
+    renderApp(store.getState());
+    return;
+  }
   if (handleTournamentAction(action, actionEl)) return;
   if (handleKontingenAction(action, actionEl)) return;
   if (handleAthleteAction(action, actionEl)) return;
@@ -199,6 +236,7 @@ document.addEventListener('submit', (event) => {
   event.preventDefault();
 
   const formName = form.dataset.form;
+  if (handleTmSubmit(formName, form)) return;
   if (handleTournamentSubmit(formName, form)) return;
   if (handleKontingenSubmit(formName, form)) return;
   if (handleAthleteSubmit(formName, form)) return;
@@ -210,14 +248,29 @@ document.addEventListener('input', (event) => {
   const el = event.target;
   if (el.matches('[data-digits-only]')) {
     el.value = el.value.replace(/\D/g, '');
+    return;
+  }
+  if (el.matches('[data-public-standing-search]')) {
+    setPublicStandingQuery(el.value);
+    const tbody = document.getElementById('public-standings-body');
+    if (tbody) {
+      tbody.innerHTML = filterStandingsRowsHtml(store.getState().standings, el.value);
+    }
   }
 });
 
 document.addEventListener('change', (event) => {
-  const input = event.target.closest('[data-upload-input]');
-  if (!input) return;
-  const label = input.closest('div')?.querySelector('[data-upload-label]');
-  const fileName = input.files?.[0]?.name;
+  const input = event.target;
+  if (handleDrawingChange(input, store.getState())) {
+    renderApp(store.getState());
+    return;
+  }
+
+  const uploadInput = input.closest('[data-upload-input]') || (input.matches('[data-upload-input]') ? input : null);
+  if (!uploadInput) return;
+
+  const label = uploadInput.closest('div')?.querySelector('[data-upload-label]');
+  const fileName = uploadInput.files?.[0]?.name;
   if (label && fileName) label.textContent = `Dipilih: ${fileName}`;
   if (fileName) showToast(`Dokumen dipilih: ${fileName}`, 'info');
 });
@@ -226,9 +279,6 @@ store.subscribe((state) => renderApp(state));
 
 window.addEventListener('DOMContentLoaded', () => {
   renderApp();
-  setInterval(() => {
-    if (store.getState().role === 'public') {
-      syncCountdownDom(store.getState());
-    }
-  }, 1000);
+  syncClocks();
+  setInterval(syncClocks, 1000);
 });

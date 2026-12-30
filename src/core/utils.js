@@ -1,3 +1,53 @@
+export const TIMEZONE_MAKASSAR = 'Asia/Makassar';
+
+const MONTHS_ID_SHORT = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+  'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+];
+
+const parseDateInput = (input) => {
+  if (input instanceof Date) return input;
+  if (typeof input === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.trim())) {
+    return new Date(`${input.trim()}T08:00:00+08:00`);
+  }
+  return new Date(input);
+};
+
+export const formatMakassarDateTime = (input = new Date()) => {
+  const date = parseDateInput(input);
+  if (Number.isNaN(date.getTime())) return '-';
+
+  const formatter = new Intl.DateTimeFormat('en-GB', {
+    timeZone: TIMEZONE_MAKASSAR,
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  });
+
+  const parts = formatter.formatToParts(date).reduce((acc, p) => {
+    acc[p.type] = p.value;
+    return acc;
+  }, {});
+
+  const monthIdx = date.toLocaleString('en-US', {
+    timeZone: TIMEZONE_MAKASSAR,
+    month: 'numeric',
+  });
+  const monthLabel = MONTHS_ID_SHORT[Number(monthIdx) - 1] || parts.month;
+
+  return `${parts.day} ${monthLabel} ${parts.year} ${parts.hour}:${parts.minute}:${parts.second}`;
+};
+
+export const formatMakassarDate = (input) => {
+  const full = formatMakassarDateTime(input);
+  if (full === '-') return '-';
+  return full.split(' ').slice(0, 3).join(' ');
+};
+
 export const formatRp = (num) => 'Rp ' + Number(num || 0).toLocaleString('id-ID');
 
 export const escapeHtml = (value) =>
@@ -58,7 +108,7 @@ export const copyToClipboard = async (text) => {
       return true;
     }
   } catch {
-    // Fallback di bawah
+    // Fallback ke execCommand
   }
 
   const ta = document.createElement('textarea');

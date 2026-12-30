@@ -1,5 +1,5 @@
 import { MENUS } from './store.js';
-import { escapeHtml } from './utils.js';
+import { escapeHtml, formatMakassarDateTime } from './utils.js';
 
 const BADGE_MAP = {
   Valid: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
@@ -15,6 +15,35 @@ const BADGE_MAP = {
   Nonaktif: 'bg-karate-500/15 text-karate-500 border-karate-500/30',
   Open: 'bg-karate-600/20 text-red-300 border-karate-500/30',
   Festival: 'bg-slate-500/20 text-slate-200 border-slate-400/30',
+};
+
+const MENU_GROUPS = {
+  super_admin: [
+    { id: 'utama', label: 'Utama', items: ['ringkasan'] },
+    {
+      id: 'pendaftaran',
+      label: 'Pendaftaran & Verifikasi',
+      items: ['tournaments', 'classes', 'kontingen', 'athletes', 'kata-team', 'verify-docs', 'verify-pay'],
+    },
+    { id: 'tm-bagan', label: 'TM, Bagan & Tatami', items: ['tm-override', 'bracket'] },
+    { id: 'hasil-sistem', label: 'Hasil & Sistem', items: ['results', 'standings', 'admins', 'settings'] },
+  ],
+  admin: [
+    { id: 'utama', label: 'Utama', items: ['ringkasan'] },
+    { id: 'verifikasi', label: 'Verifikasi', items: ['kontingen', 'verify-docs', 'verify-pay'] },
+    { id: 'tm-arsip', label: 'TM & Arsip', items: ['tm-override', 'bracket', 'logs'] },
+  ],
+};
+
+const openGroupsState = new Set(['utama', 'pendaftaran', 'verifikasi', 'tm-bagan', 'tm-arsip']);
+
+export const toggleSidebarGroup = (groupId) => {
+  if (!groupId) return;
+  if (openGroupsState.has(groupId)) {
+    openGroupsState.delete(groupId);
+  } else {
+    openGroupsState.add(groupId);
+  }
 };
 
 export const refreshIcons = () => {
@@ -97,10 +126,58 @@ export const renderUploadDropzone = ({ title, hint, buttonLabel = 'Pilih File', 
   </div>
 `;
 
-export const renderDashboardShell = (state, mainContentHtml) => {
+const renderNavItem = (m, activePage) => `
+  <button data-action="navigate" data-page="${m.id}" class="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium transition ${
+    activePage === m.id
+      ? 'bg-karate-600 text-white shadow-lg shadow-karate-600/25'
+      : 'text-slate-400 hover:text-white hover:bg-white/5'
+  }">
+    <i data-lucide="${m.icon}" class="w-4 h-4 shrink-0"></i>
+    <span class="truncate">${escapeHtml(m.label)}</span>
+  </button>
+`;
+
+const renderSidebarNav = (state) => {
   const menuItems = MENUS[state.role] || [];
+  const groups = MENU_GROUPS[state.role];
+
+  if (!groups) {
+    return menuItems.map((m) => renderNavItem(m, state.page)).join('');
+  }
+
+  const menuMap = new Map(menuItems.map((m) => [m.id, m]));
+
+  return groups
+    .map((group) => {
+      const items = group.items.map((id) => menuMap.get(id)).filter(Boolean);
+      if (!items.length) return '';
+
+      const hasActiveItem = items.some((m) => m.id === state.page);
+      if (hasActiveItem) openGroupsState.add(group.id);
+      const isOpen = openGroupsState.has(group.id);
+
+      return `
+        <div class="mb-2">
+          <button
+            type="button"
+            data-action="toggle-nav-group"
+            data-group-id="${escapeHtml(group.id)}"
+            class="w-full flex items-center justify-between px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-slate-500 hover:text-slate-300 transition"
+          >
+            <span>${escapeHtml(group.label)}</span>
+            <i data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}"></i>
+          </button>
+          ${isOpen ? `<div class="space-y-1 mt-1">${items.map((m) => renderNavItem(m, state.page)).join('')}</div>` : ''}
+        </div>
+      `;
+    })
+    .join('');
+};
+
+export const renderDashboardShell = (state, mainContentHtml) => {
   const roleLabel = state.role === 'super_admin' ? 'Super Admin' : state.role === 'admin' ? 'Admin' : 'Kontingen';
   const activeTournamentName = state.tournaments[0]?.name || 'PAKARATE SYSTEM';
+  const nowWita = `${formatMakassarDateTime(new Date())} WITA`;
 
   return `
     <div class="min-h-screen flex flex-col lg:flex-row">
@@ -118,33 +195,30 @@ export const renderDashboardShell = (state, mainContentHtml) => {
           <button data-action="toggle-mobile-menu" class="lg:hidden text-slate-400 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
 
-        <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-          ${menuItems.map((m) => `
-            <button data-action="navigate" data-page="${m.id}" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition ${state.page === m.id ? 'bg-karate-600 text-white shadow-lg shadow-karate-600/25' : 'text-slate-400 hover:text-white hover:bg-white/5'}">
-              <i data-lucide="${m.icon}" class="w-4 h-4 shrink-0"></i>
-              <span class="truncate">${escapeHtml(m.label)}</span>
-            </button>
-          `).join('')}
+        <nav class="flex-1 overflow-y-auto px-3 py-4">
+          ${renderSidebarNav(state)}
         </nav>
 
         <div class="p-3 border-t border-white/5 space-y-2 shrink-0">
           <button data-action="switch-role" data-role="public" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-semibold text-slate-300 transition">
-            <i data-lucide="globe" class="w-3.5 h-3.5"></i> Lihat Homepage
+            <i data-lucide="globe" class="w-3.5 h-3.5"></i> Lihat Landing Page
           </button>
         </div>
       </aside>
 
       <div class="flex-1 flex flex-col min-w-0">
         <header class="sticky top-0 z-30 h-16 glass-panel border-b border-white/5 px-4 sm:px-6 flex items-center justify-between gap-4">
-          <div class="flex items-center gap-3">
+          <div class="flex items-center gap-3 min-w-0">
             <button data-action="toggle-mobile-menu" class="lg:hidden p-2 rounded-lg bg-white/5 text-slate-300"><i data-lucide="menu" class="w-5 h-5"></i></button>
-            <div class="hidden sm:flex items-center gap-2 text-xs text-slate-400">
-              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-              <span>${escapeHtml(activeTournamentName)}</span>
+            <div class="hidden sm:flex items-center gap-2 text-xs text-slate-400 truncate">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+              <span class="truncate">${escapeHtml(activeTournamentName)}</span>
+              <span class="text-slate-600">&bull;</span>
+              <span id="dashboard-clock-wita" class="font-mono text-slate-300 shrink-0">${escapeHtml(nowWita)}</span>
             </div>
           </div>
 
-          <div class="flex items-center gap-1.5 bg-charcoal-950/80 p-1 rounded-xl border border-white/10">
+          <div class="flex items-center gap-1.5 bg-charcoal-950/80 p-1 rounded-xl border border-white/10 shrink-0">
             <button data-action="switch-role" data-role="super_admin" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition ${state.role === 'super_admin' ? 'bg-karate-600 text-white' : 'text-slate-400 hover:text-white'}">Super Admin</button>
             <button data-action="switch-role" data-role="admin" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition ${state.role === 'admin' ? 'bg-karate-600 text-white' : 'text-slate-400 hover:text-white'}">Admin</button>
             <button data-action="switch-role" data-role="kontingen" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition ${state.role === 'kontingen' ? 'bg-karate-600 text-white' : 'text-slate-400 hover:text-white'}">Kontingen</button>

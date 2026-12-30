@@ -1,3 +1,5 @@
+import { formatMakassarDateTime } from './utils.js';
+
 export const MENUS = {
   super_admin: [
     { id: 'ringkasan', label: 'Ringkasan', icon: 'layout-grid' },
@@ -8,6 +10,7 @@ export const MENUS = {
     { id: 'kata-team', label: 'Tim Kata Beregu', icon: 'users-round' },
     { id: 'verify-docs', label: 'Verifikasi Dokumen', icon: 'file-check' },
     { id: 'verify-pay', label: 'Verifikasi Pembayaran', icon: 'wallet' },
+    { id: 'tm-override', label: 'Perubahan TM & Susulan', icon: 'clipboard-edit' },
     { id: 'bracket', label: 'Bagan Pertandingan', icon: 'git-fork' },
     { id: 'results', label: 'Hasil Pertandingan', icon: 'award' },
     { id: 'standings', label: 'Klasemen Medali', icon: 'medal' },
@@ -19,6 +22,8 @@ export const MENUS = {
     { id: 'kontingen', label: 'Data Kontingen', icon: 'shield' },
     { id: 'verify-docs', label: 'Verifikasi Dokumen Atlet', icon: 'file-check' },
     { id: 'verify-pay', label: 'Verifikasi Pembayaran', icon: 'wallet' },
+    { id: 'tm-override', label: 'Perubahan TM & Susulan', icon: 'clipboard-edit' },
+    { id: 'bracket', label: 'Bagan Pertandingan', icon: 'git-fork' },
     { id: 'logs', label: 'Riwayat Verifikasi', icon: 'history' },
   ],
   kontingen: [
@@ -27,6 +32,7 @@ export const MENUS = {
     { id: 'register-athlete', label: 'Pendaftaran Atlet', icon: 'user-plus' },
     { id: 'athletes', label: 'Data Atlet', icon: 'users' },
     { id: 'kata-team', label: 'Tim Kata Beregu', icon: 'users-round' },
+    { id: 'bracket', label: 'Bagan Pertandingan', icon: 'git-fork' },
     { id: 'payment', label: 'Pembayaran', icon: 'credit-card' },
   ],
 };
@@ -35,6 +41,9 @@ const initialState = {
   role: 'super_admin',
   page: 'ringkasan',
   mobileMenuOpen: false,
+  featuredTournamentId: 'T-001',
+  activeKontingenName: 'INKAI Wajo Raya',
+  tmChanges: [],
 
   tournaments: [
     {
@@ -127,21 +136,21 @@ const initialState = {
   ],
 
   resultsHistory: [
-    { id: 'R-01', className: 'Kata Perorangan Pemula Putra', gold: 'Muhammad Alif Hidayat (INKAI Wajo)', silver: 'Rendra Kusuma (FORKI Makassar)', bronze: 'Ilham Akbar (Lemkari Bone) & Kevin (BKC Gowa)', mode: 'Juara 3 Bersama', time: '29 Des 2026, 15:20' },
-    { id: 'R-02', className: 'Kumite -53 kg Junior Putri', gold: 'Naila Az-Zahra (FORKI Makassar)', silver: 'Dina Lestari (FORKI Makassar)', bronze: 'Salsa (Inkanas Parepare) & Tia (INKAI Wajo)', mode: 'Juara 3 Bersama', time: '29 Des 2026, 16:45' },
+    { id: 'R-01', className: 'Kata Perorangan Pemula Putra', gold: 'Muhammad Alif Hidayat (INKAI Wajo)', silver: 'Rendra Kusuma (FORKI Makassar)', bronze: 'Ilham Akbar (Lemkari Bone) & Kevin (BKC Gowa)', mode: 'Juara 3 Bersama', time: '29 Des 2026 15:20:00' },
+    { id: 'R-02', className: 'Kumite -53 kg Junior Putri', gold: 'Naila Az-Zahra (FORKI Makassar)', silver: 'Dina Lestari (FORKI Makassar)', bronze: 'Salsa (Inkanas Parepare) & Tia (INKAI Wajo)', mode: 'Juara 3 Bersama', time: '29 Des 2026 16:45:00' },
   ],
 
   admins: [
-    { id: 'ADM-01', name: 'Budi Santoso', email: 'budi.verif@pakarate.id', role: 'Admin Verifikator', status: 'Aktif', lastLogin: '29 Des 2026, 17:10' },
-    { id: 'ADM-02', name: 'Nadia Kartika', email: 'nadia.finance@pakarate.id', role: 'Admin Keuangan', status: 'Aktif', lastLogin: '29 Des 2026, 16:02' },
-    { id: 'ADM-03', name: 'Arif Rahman', email: 'arif.docs@pakarate.id', role: 'Admin Verifikator', status: 'Nonaktif', lastLogin: '24 Des 2026, 11:30' },
+    { id: 'ADM-01', name: 'Budi Santoso', email: 'budi.verif@pakarate.id', role: 'Admin Verifikator', status: 'Aktif', lastLogin: '29 Des 2026 17:10:00' },
+    { id: 'ADM-02', name: 'Nadia Kartika', email: 'nadia.finance@pakarate.id', role: 'Admin Keuangan', status: 'Aktif', lastLogin: '29 Des 2026 16:02:00' },
+    { id: 'ADM-03', name: 'Arif Rahman', email: 'arif.docs@pakarate.id', role: 'Admin Verifikator', status: 'Nonaktif', lastLogin: '24 Des 2026 11:30:00' },
   ],
 
   logs: [
-    { id: 'L-01', action: 'Validasi Dokumen', target: 'Muhammad Alif Hidayat (INKAI Wajo Raya)', status: 'Valid', admin: 'Budi Santoso', time: '12 menit lalu' },
-    { id: 'L-02', action: 'Verifikasi Pembayaran', target: 'FORKI Makassar Utara (Rp 4.900.000)', status: 'Lunas', admin: 'Nadia Kartika', time: '48 menit lalu' },
-    { id: 'L-03', action: 'Tolak Dokumen', target: 'Putri Maharani (Inkanas Parepare)', status: 'Ditolak', admin: 'Budi Santoso', time: '2 jam lalu' },
-    { id: 'L-04', action: 'Pendaftaran Atlet Baru', target: 'Bagas Saputra (INKAI Wajo Raya)', status: 'Menunggu', admin: 'Sistem', time: '3 jam lalu' },
+    { id: 'L-01', action: 'Validasi Dokumen', target: 'Muhammad Alif Hidayat (INKAI Wajo Raya)', status: 'Valid', admin: 'Budi Santoso', time: '30 Des 2026 15:11:00' },
+    { id: 'L-02', action: 'Verifikasi Pembayaran', target: 'FORKI Makassar Utara (Rp 4.900.000)', status: 'Lunas', admin: 'Nadia Kartika', time: '30 Des 2026 14:35:00' },
+    { id: 'L-03', action: 'Tolak Dokumen', target: 'Putri Maharani (Inkanas Parepare)', status: 'Ditolak', admin: 'Budi Santoso', time: '30 Des 2026 13:20:00' },
+    { id: 'L-04', action: 'Pendaftaran Atlet Baru', target: 'Bagas Saputra (INKAI Wajo Raya)', status: 'Menunggu', admin: 'Sistem', time: '30 Des 2026 12:10:00' },
   ],
 };
 
@@ -164,7 +173,7 @@ export const store = {
       target,
       status,
       admin,
-      time: 'Baru saja',
+      time: formatMakassarDateTime(new Date()),
     });
   },
 };

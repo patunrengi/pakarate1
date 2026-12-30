@@ -1,0 +1,10 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.log
+
+# Dependencies / local builds (jika ditambahkan di masa depan)
+node_modules/
+dist/
+.env
+.env.local
